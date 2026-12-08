@@ -18,7 +18,7 @@ option(GGML_BUILD_TESTS "Build GGML tests" OFF)
 if(NOT TARGET ggml::ggml)
     FetchContent_Declare(ggml
         GIT_REPOSITORY https://github.com/ggml-org/ggml.git
-        GIT_TAG v0.15.1
+        GIT_TAG v1.2.0
         GIT_SHALLOW TRUE
     )
     FetchContent_MakeAvailable(ggml)
@@ -30,8 +30,8 @@ endif()
 
 if(NOT TARGET core::logger)
     FetchContent_Declare(logger
-        GIT_REPOSITORY https://github.com/Strg-Alt-Entf-0x00/logger.git
-        GIT_TAG 74a540d1eb5b2dc8b2c749bb22f062de2159bbbf
+        GIT_REPOSITORY https://github.com/Strg-Alt-Entf-0x00/core-logger.git
+        GIT_TAG main
     )
     FetchContent_MakeAvailable(logger)
 endif()

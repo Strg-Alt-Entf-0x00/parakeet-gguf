@@ -33,7 +33,7 @@ This project uses the following third-party libraries:
    - Fetched via: CMake FetchContent from GitHub
 
 2. logger (MIT License)
-   - Repository: https://github.com/Strg-Alt-Entf-0x00/logger
+   - Repository: https://github.com/Strg-Alt-Entf-0x00/core-logger
    - Used internally during compilation; it is not part of the installed API.
 
 ================================================================================
