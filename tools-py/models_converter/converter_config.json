@@ -1,0 +1,6 @@
+{
+  "model_name": "Parakeet TDT 0.6B v3",
+  "head_type": "tdt",
+  "source": "models/py/parakeet-tdt-0.6b-v3.nemo",
+  "output": "models/gguf/converted/parakeet-tdt-0.6b-v3.q8_0.gguf"
+}

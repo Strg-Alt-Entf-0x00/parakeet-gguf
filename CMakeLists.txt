@@ -1,0 +1,113 @@
+cmake_minimum_required(VERSION 3.21)
+
+if(POLICY CMP0091)
+    cmake_policy(SET CMP0091 NEW)
+endif()
+
+project(ParakeetASR VERSION 1.0.0 LANGUAGES C CXX)
+
+include(FetchContent)
+include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
+
+option(GGML_CUDA "Build GGML with the CUDA backend" OFF)
+option(GGML_VULKAN "Build GGML with the Vulkan backend" OFF)
+option(GGML_METAL "Build GGML with the Metal backend" OFF)
+option(GGML_BUILD_TESTS "Build GGML tests" OFF)
+
+if(NOT TARGET ggml::ggml)
+    FetchContent_Declare(ggml
+        GIT_REPOSITORY https://github.com/ggml-org/ggml.git
+        GIT_TAG v0.15.1
+        GIT_SHALLOW TRUE
+    )
+    FetchContent_MakeAvailable(ggml)
+endif()
+
+if(NOT DEFINED ggml_SOURCE_DIR)
+    message(FATAL_ERROR "Parakeet ASR requires GGML source headers; provide GGML through FetchContent.")
+endif()
+
+if(NOT TARGET core::logger)
+    FetchContent_Declare(logger
+        GIT_REPOSITORY https://github.com/Strg-Alt-Entf-0x00/logger.git
+        GIT_TAG 74a540d1eb5b2dc8b2c749bb22f062de2159bbbf
+    )
+    FetchContent_MakeAvailable(logger)
+endif()
+
+add_library(parakeet-asr STATIC
+    src/parakeet.cpp
+    src/core/audio_resample.cpp
+    src/core/gguf_loader.cpp
+    src/core/mel.cpp
+    src/core/kaldi_fbank.cpp
+)
+add_library(Parakeet::ASR ALIAS parakeet-asr)
+
+target_compile_features(parakeet-asr PUBLIC cxx_std_20)
+set_target_properties(parakeet-asr PROPERTIES
+    EXPORT_NAME ASR
+    POSITION_INDEPENDENT_CODE ON
+)
+
+target_include_directories(parakeet-asr
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+        ${ggml_SOURCE_DIR}/src
+        ${ggml_BINARY_DIR}/src
+        ${ggml_BINARY_DIR}/include
+        ${logger_SOURCE_DIR}/include
+)
+
+target_link_libraries(parakeet-asr
+    PUBLIC ggml::ggml
+    PRIVATE core::logger
+)
+
+if(MSVC)
+    target_compile_options(parakeet-asr PRIVATE /utf-8)
+endif()
+
+install(TARGETS parakeet-asr
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+)
+install(DIRECTORY include/parakeet
+    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+)
+configure_package_config_file(
+    cmake/ParakeetASRConfig.cmake.in
+    ${CMAKE_CURRENT_BINARY_DIR}/ParakeetASRConfig.cmake
+    INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/ParakeetASR
+)
+write_basic_package_version_file(
+    ${CMAKE_CURRENT_BINARY_DIR}/ParakeetASRConfigVersion.cmake
+    VERSION ${PROJECT_VERSION}
+    COMPATIBILITY SameMajorVersion
+)
+install(FILES
+    ${CMAKE_CURRENT_BINARY_DIR}/ParakeetASRConfig.cmake
+    ${CMAKE_CURRENT_BINARY_DIR}/ParakeetASRConfigVersion.cmake
+    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/ParakeetASR
+)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(parakeet-public-api-smoke tests/public_api_smoke.cpp)
+    target_link_libraries(parakeet-public-api-smoke PRIVATE Parakeet::ASR)
+    if(WIN32)
+        add_custom_command(TARGET parakeet-public-api-smoke POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "$<TARGET_FILE:ggml>"
+                "$<TARGET_FILE:ggml-base>"
+                "$<TARGET_FILE:ggml-cpu>"
+                "$<TARGET_FILE_DIR:parakeet-public-api-smoke>"
+        )
+    endif()
+    add_test(NAME parakeet-public-api-smoke COMMAND parakeet-public-api-smoke)
+endif()

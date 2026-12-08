@@ -1,0 +1,92 @@
+MIT License
+
+Copyright (c) 2026 Parakeet ASR GGUF Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+================================================================================
+THIRD-PARTY LICENSES
+================================================================================
+
+This project uses the following third-party libraries:
+
+1. GGML (MIT License)
+   - Repository: https://github.com/ggml-org/ggml
+   - Copyright: GGML Contributors
+   - Used for: Neural network inference engine
+   - Fetched via: CMake FetchContent from GitHub
+
+2. logger (MIT License)
+   - Repository: https://github.com/Strg-Alt-Entf-0x00/logger
+   - Used internally during compilation; it is not part of the installed API.
+
+================================================================================
+NVIDIA PARAKEET MODEL LICENSE
+================================================================================
+
+The Parakeet TDT 0.6B v3 model weights are subject to NVIDIA's license terms.
+Please refer to the model card on HuggingFace for details:
+
+https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+
+This software is compatible with the model but does not include the model
+weights. Users must download and agree to NVIDIA's license separately.
+
+================================================================================
+CUDA AND VULKAN
+================================================================================
+
+CUDA support is optional and requires NVIDIA CUDA Toolkit installation.
+CUDA is property of NVIDIA Corporation and subject to their license terms.
+
+Vulkan support is optional and requires Vulkan SDK installation.
+Vulkan is a trademark of The Khronos Group Inc.
+
+================================================================================
+ATTRIBUTION
+================================================================================
+
+If you use this software in your research or product, attribution is
+appreciated but not required:
+
+"Speech recognition powered by Parakeet ASR GGUF"
+https://github.com/<repository-url>
+
+For academic citations, please cite the original Parakeet/TDT paper and GGML:
+
+@article{parakeet2024,
+  title={Parakeet TDT: Token-and-Duration Transducer for ASR},
+  author={NVIDIA},
+  year={2024},
+  url={https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3}
+}
+
+@article{tdt2023,
+  title={Token-and-Duration Transducer for Automatic Speech Recognition},
+  author={Chen, He et al.},
+  year={2023},
+  journal={arXiv:2304.06795}
+}
+
+@software{ggml2023,
+  title={GGML: Tensor Library for Machine Learning},
+  author={Georgi Gerganov and contributors},
+  year={2023},
+  url={https://github.com/ggml-org/ggml}
+}
