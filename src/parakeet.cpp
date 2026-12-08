@@ -77,6 +77,7 @@ struct parakeet_hparams {
     uint32_t n_fft = 512;
     uint32_t win_length = 400;
     uint32_t hop_length = 160;
+    bool hann_periodic = true;
     uint32_t d_model = 1024;
     uint32_t n_layers = 24;
     uint32_t n_heads = 8;
@@ -258,6 +259,8 @@ static bool parakeet_load_model(parakeet_model& model, parakeet_vocab& vocab, co
                 core_gguf::kv_u32(gctx, "asr.encoder.feat_in", hp.n_mels)));
         hp.n_fft = core_gguf::kv_u32(gctx, "parakeet.n_fft",
             core_gguf::kv_u32(gctx, "asr.preprocessor.n_fft", hp.n_fft));
+        hp.hann_periodic = core_gguf::kv_bool(
+            gctx, "asr.preprocessor.hann_periodic", hp.hann_periodic);
         const uint32_t standard_win_length = static_cast<uint32_t>(
             core_gguf::kv_f32(gctx, "asr.preprocessor.window_size", 0.025f) * hp.sample_rate + 0.5f);
         const uint32_t standard_hop_length = static_cast<uint32_t>(
@@ -597,22 +600,28 @@ static std::vector<float> parakeet_compute_mel_impl(parakeet_context* ctx, const
                        ? static_cast<int>(ctx->model.mel_fb->ne[1]) 
                        : static_cast<int>(hp.n_mels);
 
-    if (!ctx->model.mel_fb || !ctx->model.mel_window) {
-        LOG_ERROR("parakeet: missing preprocessor.fb or preprocessor.window in GGUF");
+    if (!ctx->model.mel_fb) {
+        LOG_ERROR("parakeet: missing preprocessor.fb in GGUF");
         return {};
     }
 
-    // Pull window and filterbank from the GGUF.
+    // Older NeMo conversions omit the analytically defined Hann window.
     std::vector<float> window_raw(static_cast<size_t>(win));
-    const size_t window_expected_bytes = win * sizeof(float);
-    const size_t window_actual_bytes = ggml_nbytes(ctx->model.mel_window);
-    
-    if (window_actual_bytes < window_expected_bytes) {
-        LOG_ERRORF("parakeet: mel_window tensor too small: expected %zu bytes, got %zu", 
-                      window_expected_bytes, window_actual_bytes);
-        return {};
+    if (ctx->model.mel_window) {
+        const size_t window_expected_bytes = win * sizeof(float);
+        const size_t window_actual_bytes = ggml_nbytes(ctx->model.mel_window);
+        if (window_actual_bytes < window_expected_bytes) {
+            LOG_ERRORF("parakeet: mel_window tensor too small: expected %zu bytes, got %zu",
+                          window_expected_bytes, window_actual_bytes);
+            return {};
+        }
+        ggml_backend_tensor_get(ctx->model.mel_window, window_raw.data(), 0, window_expected_bytes);
+    } else {
+        const float denominator = hp.hann_periodic ? static_cast<float>(win) : static_cast<float>(win - 1);
+        for (int i = 0; i < win; ++i) {
+            window_raw[i] = 0.5f * (1.0f - std::cos(2.0f * std::numbers::pi_v<float> * i / denominator));
+        }
     }
-    ggml_backend_tensor_get(ctx->model.mel_window, window_raw.data(), 0, window_expected_bytes);
 
     std::vector<float> mel_fb(static_cast<size_t>(n_mels) * n_freqs);
     const size_t mel_fb_expected_bytes = mel_fb.size() * sizeof(float);
@@ -663,19 +672,25 @@ static std::vector<float> parakeet_compute_mel_raw(parakeet_context* ctx, const 
                        ? static_cast<int>(ctx->model.mel_fb->ne[1])
                        : static_cast<int>(hp.n_mels);
 
-    if (!ctx->model.mel_fb || !ctx->model.mel_window)
+    if (!ctx->model.mel_fb)
         return {};
 
     std::vector<float> window_raw(static_cast<size_t>(win));
-    const size_t window_expected_bytes = win * sizeof(float);
-    const size_t window_actual_bytes = ggml_nbytes(ctx->model.mel_window);
-    
-    if (window_actual_bytes < window_expected_bytes) {
-        LOG_ERRORF("parakeet: mel_window tensor too small: expected %zu bytes, got %zu",
-                      window_expected_bytes, window_actual_bytes);
-        return {};
+    if (ctx->model.mel_window) {
+        const size_t window_expected_bytes = win * sizeof(float);
+        const size_t window_actual_bytes = ggml_nbytes(ctx->model.mel_window);
+        if (window_actual_bytes < window_expected_bytes) {
+            LOG_ERRORF("parakeet: mel_window tensor too small: expected %zu bytes, got %zu",
+                          window_expected_bytes, window_actual_bytes);
+            return {};
+        }
+        ggml_backend_tensor_get(ctx->model.mel_window, window_raw.data(), 0, window_expected_bytes);
+    } else {
+        const float denominator = hp.hann_periodic ? static_cast<float>(win) : static_cast<float>(win - 1);
+        for (int i = 0; i < win; ++i) {
+            window_raw[i] = 0.5f * (1.0f - std::cos(2.0f * std::numbers::pi_v<float> * i / denominator));
+        }
     }
-    ggml_backend_tensor_get(ctx->model.mel_window, window_raw.data(), 0, window_expected_bytes);
     
     std::vector<float> mel_fb(static_cast<size_t>(n_mels) * n_freqs);
     const size_t mel_fb_expected_bytes = mel_fb.size() * sizeof(float);

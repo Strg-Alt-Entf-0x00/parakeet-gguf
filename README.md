@@ -57,3 +57,23 @@ The C API is available from `<parakeet/parakeet.h>`. Release `parakeet_result` v
 Model weights are not included. Use the scripts in `tools-py` to download model checkpoints or GGUF files and to prepare the conversion environment. Converted GGUF models are runtime inputs; the library does not assume a model directory or copy models during installation.
 
 FireRed VAD, audio I/O, and microphone capture are intentionally separate dependencies. An embedding application may combine them with this ASR library as needed.
+
+## Local baseline (2026-12-08, CET)
+
+Measured on Windows with a Ryzen 7 9800X3D, RTX 3060 12 GB, 8 inference threads, MSVC 19.50, CUDA 13.3.73, and GGML 1.2.0. Model: `parakeet-tdt-0.6b-v3.q8_0.gguf` (SHA-256 `b53fa7c02b5ba859b21761d418bf939d04a1e36b5cdd86cbb417343142f40fde`).
+
+The corpus CUDA run was recorded at 17:55:56 and the CPU run at 17:57:39; the singing/music checks were recorded at 18:01:44.
+
+On the 73-utterance LibriSpeech dummy validation subset (481.035 seconds of audio; 1,169 reference words), case- and punctuation-normalized WER was **3.59%** on both C++ backends and the original NeMo CPU model (36 substitutions, 5 deletions, 1 insertion).
+
+| Backend | Timing runs per utterance | Aggregate RTF | Per-utterance RTF p50 / p95 | Total inference |
+| --- | ---: | ---: | ---: | ---: |
+| CPU | 1 | 0.0884 | 0.0891 / 0.0978 | 42.53 s |
+| CUDA | 2 | 0.0365 | 0.0389 / 0.0499 | 17.58 s |
+| Original NeMo CPU | 1 | 0.0532 | 0.0557 / 0.0885 | 25.61 s |
+
+Compared with NeMo CPU, C++ CPU is about **1.66x slower**; C++ CUDA is about **1.46x faster**. This is not a GPU-to-GPU comparison: the available NeMo/PyTorch environment was CPU-only. Inference times exclude model loading; measured loads were 11 ms (C++ CPU), 1.74 s (C++ CUDA), and 12.01 s (NeMo CPU).
+
+All 73 C++ transcripts matched the original NeMo 3.0.0 PyTorch CPU reference after normalization. For 1,149 matched words, C++ versus NeMo alignment boundary error was 0 ms median; end-boundary p95 was 240 ms. This compares two model alignments, not human-annotated timing gold. The API reports 80 ms encoder-frame timing, and all returned word spans passed basic ordering and duration checks.
+
+A separate 14.054-second singing clip produced 22 word spans on CPU and CUDA; no trusted lyric transcript or human word alignment was available, so lyric accuracy is unverified. An 8.777-second instrumental rock clip produced no words. See the local `.data/baseline` JSONL and reports for utterance-level results and timestamps; corpus provenance is in `.data/raw/audio/librispeech/wav/provenance.json` (no license claim is made).
