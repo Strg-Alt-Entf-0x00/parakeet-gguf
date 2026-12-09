@@ -10,7 +10,7 @@ Applications provide mono, 16 kHz, floating-point PCM samples. Audio decoding, r
 - A C++20 compiler
 - Git, for fetching GGML and the header-only logger used internally
 
-GGML is fetched from its upstream Git repository at the pinned `v0.15.1` tag. CUDA, Vulkan, and Metal backends are optional; CPU-only is the default.
+GGML is fetched from its upstream Git repository at the pinned `v1.2.0` tag. CUDA, Vulkan, and Metal backends are optional; CPU-only is the default.
 
 ## Build and install
 
@@ -77,3 +77,26 @@ Compared with NeMo CPU, C++ CPU is about **1.66x slower**; C++ CUDA is about **1
 All 73 C++ transcripts matched the original NeMo 3.0.0 PyTorch CPU reference after normalization. For 1,149 matched words, C++ versus NeMo alignment boundary error was 0 ms median; end-boundary p95 was 240 ms. This compares two model alignments, not human-annotated timing gold. The API reports 80 ms encoder-frame timing, and all returned word spans passed basic ordering and duration checks.
 
 A separate 14.054-second singing clip produced 22 word spans on CPU and CUDA; no trusted lyric transcript or human word alignment was available, so lyric accuracy is unverified. An 8.777-second instrumental rock clip produced no words. See the local `.data/baseline` JSONL and reports for utterance-level results and timestamps; corpus provenance is in `.data/raw/audio/librispeech/wav/provenance.json` (no license claim is made).
+
+### GGUF weight-format check (2026-12-08)
+
+The pinned NeMo ASR converter does not provide an all-FP32 output. Its `f16`
+profile stores linear weights as FP16 while keeping other tensors in FP32; the
+`q4_k` profile likewise keeps some alignment-sensitive tensors in FP16/FP32.
+All three converter profiles below completed CPU and CUDA inference on the same
+73-utterance set. CPU timing uses one run per clip; CUDA uses two; inference
+timings exclude model loading.
+
+| Output type | Model size | CPU WER / aggregate RTF | CUDA WER / aggregate RTF | Normalized transcript match vs NeMo (CPU / CUDA) |
+| --- | ---: | ---: | ---: | ---: |
+| Q8_0 (default) | 714.5 MB | 3.59% / 0.0884 | 3.59% / 0.0365 | 73 / 73 |
+| F16 | 1,296.7 MB | 3.59% / 0.0786 | 3.59% / 0.0389 | 73 / 73 |
+| Q4_K | 421.5 MB | 3.59% / 0.0694 | 3.51% / 0.0382 | 66 / 67 |
+
+On this limited corpus, F16 and Q8_0 produced identical normalized transcripts;
+Q4_K differed on some clips but had the same CPU WER and one fewer CUDA word
+error. These results are a baseline, not a guarantee of equal quality on other
+audio. Q8_0 remains the default balanced profile; choose F16 for exact observed
+transcript parity or Q4_K for the smallest file and fastest measured CPU
+inference. The detailed checksums, timings, transcript parity, and timestamp
+validation are in `.data/baseline/parakeet-format-validation-2026-12-08.json`.

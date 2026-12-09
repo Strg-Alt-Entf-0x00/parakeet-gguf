@@ -17,9 +17,13 @@ run `tools-py\convert_model_gguf.bat`. The converter dependencies and source
 checkpoint are separate from the C++ runtime.
 
 Use `tools-py\convert_model_gguf.bat --outtype q4_k` or `--outtype f16` to
-choose another output type supported by this runtime. Override the source or
-destination with `tools-py\convert_model_gguf.bat <source> --outfile
-<output.gguf>`.
+choose another output type supported by this runtime. FP16 conversion stores
+linear weights as F16 while retaining other tensors as F32; the pinned upstream
+ASR converter does not offer an all-F32 output type. On Windows, Q4_K conversion
+uses the project's built `ggml-base.dll`, which the wrapper detects under a
+`build*` directory. For a custom build location, set `NEMO_SPEECH_GGML_BASE`.
+Override the source or destination with
+`tools-py\convert_model_gguf.bat <source> --outfile <output.gguf>`.
 
 The upstream converter is Apache-2.0 licensed; the Parakeet checkpoint remains
 under CC-BY-4.0. The pinned checkout contains the upstream license and notices.

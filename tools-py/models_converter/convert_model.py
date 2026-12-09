@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 import uuid
@@ -15,6 +16,12 @@ ROOT = Path(__file__).resolve().parents[2]
 CONVERTER_DIR = Path(__file__).resolve().parent
 UPSTREAM_DIR = CONVERTER_DIR / "upstream"
 SUPPORTED_OUTTYPES = ("q8_0", "q4_k", "f16")
+
+
+def find_ggml_base_library() -> Path | None:
+    candidates = list(ROOT.glob("build*/**/ggml-base.dll"))
+    candidates.extend((ROOT / "install" / "bin").glob("ggml-base.dll"))
+    return next((path.resolve() for path in candidates if path.is_file()), None)
 
 
 def main() -> int:
@@ -41,6 +48,17 @@ def main() -> int:
         help="weight precision/quantization supported by this runtime (default: q8_0)",
     )
     args = parser.parse_args()
+
+    converter_env = os.environ.copy()
+    if not converter_env.get("NEMO_SPEECH_GGML_BASE"):
+        ggml_base = find_ggml_base_library()
+        if ggml_base:
+            converter_env["NEMO_SPEECH_GGML_BASE"] = str(ggml_base)
+        elif os.name == "nt" and args.outtype == "q4_k":
+            parser.error(
+                "Q4_K conversion on Windows requires a built ggml-base.dll; "
+                "build this project or set NEMO_SPEECH_GGML_BASE"
+            )
 
     if not (UPSTREAM_DIR / "convert_model.py").is_file():
         parser.error("NVIDIA converter is not set up; run tools-py\\setup_models_converter.bat first")
@@ -90,7 +108,7 @@ def main() -> int:
         "block",
     ]
     try:
-        subprocess.run(command, cwd=ROOT, check=True)
+        subprocess.run(command, cwd=ROOT, check=True, env=converter_env)
         if not temporary_output.is_file() or temporary_output.stat().st_size == 0:
             raise RuntimeError(
                 f"converter completed without creating a non-empty output: {temporary_output}"
