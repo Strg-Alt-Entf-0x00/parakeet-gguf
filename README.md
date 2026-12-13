@@ -127,4 +127,5 @@ contact the project owner through
 Parakeet model weights are governed by NVIDIA's separate CC-BY-4.0 terms and
 are not included in this repository. Review the model card before downloading
 or using them. Licenses for GGML and core-logger are installed alongside the
-package.
+package. See [Third-Party Notices](THIRD_PARTY_NOTICES.md) for the pinned
+dependency revisions and model-license reference.
