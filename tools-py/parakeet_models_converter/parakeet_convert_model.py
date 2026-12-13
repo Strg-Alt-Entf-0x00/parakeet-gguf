@@ -19,8 +19,8 @@ SUPPORTED_OUTTYPES = ("q8_0", "q4_k", "f16")
 
 
 def find_ggml_base_library() -> Path | None:
-    candidates = list(ROOT.glob("build*/**/ggml-base.dll"))
-    candidates.extend((ROOT / "install" / "bin").glob("ggml-base.dll"))
+    candidates = list((ROOT / ".builds").glob("**/ggml-base.dll"))
+    candidates.extend((ROOT / ".dist" / "install" / "bin").glob("ggml-base.dll"))
     return next((path.resolve() for path in candidates if path.is_file()), None)
 
 
@@ -61,7 +61,7 @@ def main() -> int:
             )
 
     if not (UPSTREAM_DIR / "convert_model.py").is_file():
-        parser.error("NVIDIA converter is not set up; run tools-py\\setup_models_converter.bat first")
+        parser.error("NVIDIA converter is not set up; run tools-py\\parakeet_convert_model_gguf.bat")
 
     try:
         actual_commit = subprocess.run(
@@ -75,7 +75,7 @@ def main() -> int:
     if actual_commit != pinned_commit:
         parser.error(
             f"NVIDIA converter checkout is {actual_commit}, expected pinned commit {pinned_commit}; "
-            "rerun tools-py\\setup_models_converter.bat"
+            "rerun tools-py\\parakeet_convert_model_gguf.bat"
         )
 
     source = Path(args.source).expanduser()
@@ -125,5 +125,5 @@ if __name__ == "__main__":
     try:
         raise SystemExit(main())
     except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
-        print(f"convert_model.py: error: {error}", file=sys.stderr)
+        print(f"parakeet_convert_model.py: error: {error}", file=sys.stderr)
         raise SystemExit(1)

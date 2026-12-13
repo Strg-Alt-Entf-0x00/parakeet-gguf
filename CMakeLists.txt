@@ -6,6 +6,11 @@ endif()
 
 project(ParakeetASR VERSION 1.0.0 LANGUAGES C CXX)
 
+if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR AND CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
+    set(CMAKE_INSTALL_PREFIX "${CMAKE_CURRENT_SOURCE_DIR}/.dist/install"
+        CACHE PATH "Installation directory" FORCE)
+endif()
+
 include(FetchContent)
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -31,7 +36,7 @@ endif()
 if(NOT TARGET core::logger)
     FetchContent_Declare(logger
         GIT_REPOSITORY https://github.com/Strg-Alt-Entf-0x00/core-logger.git
-        GIT_TAG main
+        GIT_TAG b48fdaafd83ea5623e4d092ae9955388cd355d78
     )
     FetchContent_MakeAvailable(logger)
 endif()
@@ -94,6 +99,15 @@ install(FILES
     ${CMAKE_CURRENT_BINARY_DIR}/ParakeetASRConfig.cmake
     ${CMAKE_CURRENT_BINARY_DIR}/ParakeetASRConfigVersion.cmake
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/ParakeetASR
+)
+install(FILES README.md CHANGELOG.md LICENSE
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/ParakeetASR
+)
+install(FILES "${ggml_SOURCE_DIR}/LICENSE"
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/ParakeetASR/GGML
+)
+install(FILES "${logger_SOURCE_DIR}/LICENSE"
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/ParakeetASR/core-logger
 )
 
 include(CTest)

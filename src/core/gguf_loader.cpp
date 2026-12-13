@@ -4,7 +4,6 @@
 #include "gguf_loader.h"
 
 #include "ggml-backend-impl.h"
-#include "ggml-cpu.h"
 #ifdef GGML_USE_METAL
 #include "ggml-metal.h"
 #endif
@@ -434,6 +433,9 @@ static void try_mlock(const char* tag, void* base, size_t size) {
 
 bool load_weights(const char* path, ggml_backend_t backend, const char* model_tag, WeightLoad& out) {
     const char* tag = model_tag ? model_tag : "core_gguf";
+    ggml_backend_dev_t backend_device = backend ? ggml_backend_get_device(backend) : nullptr;
+    const bool backend_is_cpu = backend_device &&
+                                ggml_backend_dev_type(backend_device) == GGML_BACKEND_DEVICE_TYPE_CPU;
 
     gguf_init_params gp = {/*.no_alloc=*/true, /*.ctx=*/&out.ctx};
     gguf_context* gctx = gguf_init_from_file(path, gp);
@@ -451,7 +453,7 @@ bool load_weights(const char* path, ggml_backend_t backend, const char* model_ta
     // a 16 GB Mac and thrashing swap. Default-on as of issue #94 (slow /
     // failing chatterbox-turbo load on macOS); opt out with
     // `CRISPASR_GGUF_MMAP=0`.
-    if (mmap_loader_enabled() && ggml_backend_is_cpu(backend)) {
+    if (mmap_loader_enabled() && backend_is_cpu) {
         MappedFile mf(path, /*writable=*/true);
         if (mf.ok) {
             const size_t data_off = gguf_get_data_offset(gctx);
@@ -478,7 +480,7 @@ bool load_weights(const char* path, ggml_backend_t backend, const char* model_ta
             if (mlock_enabled())
                 try_mlock(tag, mctx->mmap_base, mctx->mmap_size);
 
-            out.buf = ggml_backend_buffer_init(ggml_backend_cpu_buffer_type(), mmap_buffer_iface, mctx, buf_size);
+            out.buf = ggml_backend_buffer_init(ggml_backend_dev_buffer_type(backend_device), mmap_buffer_iface, mctx, buf_size);
             if (!out.buf) {
                 fprintf(stderr, "%s: failed to wrap mmap in backend buffer\n", tag);
 #if defined(_WIN32)
@@ -555,8 +557,8 @@ bool load_weights(const char* path, ggml_backend_t backend, const char* model_ta
     // g_gpu_mmap and deliberately leaked when the buffer is freed: Metal
     // doesn't own the pages (deallocator=nil), and on macOS file-backed
     // pages can still be evicted under pressure. Process exit cleans up.
-    if (mmap_loader_enabled() && !ggml_backend_is_cpu(backend)) {
-        ggml_backend_dev_t dev = ggml_backend_get_device(backend);
+    if (mmap_loader_enabled() && backend_device && !backend_is_cpu) {
+        ggml_backend_dev_t dev = backend_device;
         ggml_backend_dev_props props{};
         ggml_backend_dev_get_props(dev, &props);
         if (props.caps.buffer_from_host_ptr) {

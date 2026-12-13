@@ -22,7 +22,6 @@
 #include "ggml.h"
 #include "ggml-alloc.h"
 #include "ggml-backend.h"
-#include "ggml-cpu.h"
 #include "gguf.h"
 #include "core/asr_context_bias.h"
 #include "core/ctc.h"
@@ -36,6 +35,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <unordered_map>
@@ -2537,13 +2537,38 @@ static std::vector<parakeet_emitted_token> parakeet_ctc_decode(parakeet_context*
 // Backend selection
 // ===========================================================================
 
+static void ensure_backends_loaded() {
+    static std::once_flag load_once;
+    std::call_once(load_once, [] { ggml_backend_load_all(); });
+}
+
+static ggml_backend_t init_cpu_backend() {
+    ensure_backends_loaded();
+    ggml_backend_dev_t device = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_CPU);
+    return device ? ggml_backend_dev_init(device, nullptr) : nullptr;
+}
+
+static void set_backend_threads(ggml_backend_t backend, int n_threads) {
+    if (!backend)
+        return;
+    ggml_backend_dev_t device = ggml_backend_get_device(backend);
+    ggml_backend_reg_t reg = device ? ggml_backend_dev_backend_reg(device) : nullptr;
+    if (!reg)
+        return;
+    auto set_n_threads = reinterpret_cast<ggml_backend_set_n_threads_t>(
+        ggml_backend_reg_get_proc_address(reg, "ggml_backend_set_n_threads"));
+    if (set_n_threads)
+        set_n_threads(backend, n_threads);
+}
+
 static ggml_backend_t pick_backend() {
+    ensure_backends_loaded();
     ggml_backend_t b = ggml_backend_init_best();
-    return b ? b : ggml_backend_cpu_init();
+    return b ? b : init_cpu_backend();
 }
 
 static ggml_backend_t pick_backend(bool use_gpu) {
-    return use_gpu ? pick_backend() : ggml_backend_cpu_init();
+    return use_gpu ? pick_backend() : init_cpu_backend();
 }
 
 // ===========================================================================
@@ -2567,10 +2592,20 @@ extern "C" struct parakeet_context* parakeet_init_from_file(const char* path_mod
 
     ctx->backend = pick_backend(params.use_gpu);
     if (!ctx->backend)
-        ctx->backend = ggml_backend_cpu_init();
+        ctx->backend = init_cpu_backend();
+    if (!ctx->backend) {
+        LOG_ERROR("parakeet: failed to initialize a GGML backend");
+        parakeet_free(ctx);
+        return nullptr;
+    }
     const auto backend_type = ggml_backend_dev_type(ggml_backend_get_device(ctx->backend));
-    ctx->backend_cpu = backend_type == GGML_BACKEND_DEVICE_TYPE_CPU ? ctx->backend : ggml_backend_cpu_init();
-    ggml_backend_cpu_set_n_threads(ctx->backend_cpu, ctx->n_threads);
+    ctx->backend_cpu = backend_type == GGML_BACKEND_DEVICE_TYPE_CPU ? ctx->backend : init_cpu_backend();
+    if (!ctx->backend_cpu) {
+        LOG_ERROR("parakeet: failed to initialize required GGML backends");
+        parakeet_free(ctx);
+        return nullptr;
+    }
+    set_backend_threads(ctx->backend_cpu, ctx->n_threads);
 
     if (!parakeet_load_model(ctx->model, ctx->vocab, path_model, ctx->backend)) {
         LOG_ERRORF("parakeet: failed to load '%s'", path_model);
