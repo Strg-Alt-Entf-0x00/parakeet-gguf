@@ -136,7 +136,7 @@ install(FILES README.md CHANGELOG.md LICENSE THIRD_PARTY_NOTICES.md
 install(FILES "${ggml_SOURCE_DIR}/LICENSE"
     DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/ParakeetASR/GGML
 )
-install(FILES "${logger_SOURCE_DIR}/LICENSE"
+install(FILES "${core_logger_SOURCE_DIR}/LICENSE"
     DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/ParakeetASR/core-logger
 )
 
