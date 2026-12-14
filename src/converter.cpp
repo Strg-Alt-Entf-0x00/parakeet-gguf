@@ -337,11 +337,10 @@ ModelConfig parse_config(const std::vector<unsigned char>& bytes) {
     ModelConfig c;
     std::string s(reinterpret_cast<const char*>(bytes.data()), bytes.size());
     auto require = [&](const char* key, std::uint32_t expected) {
-        std::regex re(std::string(R"(^[ \t]*)") + key + R"(:[ \t]*([0-9]+))",
-                      std::regex_constants::multiline);
+        std::regex re(std::string(R"((^|\r?\n)[ \t]*)") + key + R"(:[ \t]*([0-9]+))");
         std::smatch m;
         if (!std::regex_search(s, m, re)) throw std::runtime_error(std::string("Missing pinned config key: ") + key);
-        std::uint32_t v = static_cast<std::uint32_t>(std::stoul(m[1].str()));
+        std::uint32_t v = static_cast<std::uint32_t>(std::stoul(m[2].str()));
         if (v != expected) throw std::runtime_error(std::string("Pinned config value mismatch: ") + key);
     };
     require("d_model",1024); require("n_layers",24); require("n_heads",8);
