@@ -14,8 +14,8 @@
 
 #include "parakeet/parakeet.h"
 
-// AI-Projects Core Logger
-#include <core/logger.hpp>
+// core-logger
+#include <core_logger/logger.hpp>
 
 #include <numbers>  // C++20: std::numbers::pi
 
@@ -249,7 +249,7 @@ static ggml_tensor* try_get_any(parakeet_model& m, std::initializer_list<const c
 
 static ggml_tensor* require_any(parakeet_model& m, std::initializer_list<const char*> names) {
     if (ggml_tensor* t = try_get_any(m, names)) return t;
-    LOG_ERRORF("parakeet: required tensor '%s' (or aliases) not found in GGUF", *names.begin());
+    CORE_LOGGER_ERRORF("parakeet: required tensor '%s' (or aliases) not found in GGUF", *names.begin());
     exit(1);
 }
 
@@ -378,17 +378,17 @@ static bool parakeet_load_model(parakeet_model& model, parakeet_vocab& vocab, co
         }
 
         if (detected_layers > 0 && detected_layers != model.hparams.n_layers) {
-            LOG_WARNINGF("Metadata claims n_layers=%u but detected %u encoder layers in GGUF → using detected value",
+            CORE_LOGGER_WARNINGF("Metadata claims n_layers=%u but detected %u encoder layers in GGUF → using detected value",
                             model.hparams.n_layers, detected_layers);
             model.hparams.n_layers = detected_layers;
         }
 
         if (detected_layers == 0) {
-            LOG_ERROR("Could not detect any encoder layers in GGUF file!");
+            CORE_LOGGER_ERROR("Could not detect any encoder layers in GGUF file!");
             return false;
         }
 
-        LOG_INFOF("parakeet: vocab=%u  d_model=%u  n_layers=%u  n_heads=%u  ff=%u  pred=%u  joint=%u",
+        CORE_LOGGER_INFOF("parakeet: vocab=%u  d_model=%u  n_layers=%u  n_heads=%u  ff=%u  pred=%u  joint=%u",
                      model.hparams.vocab_size, model.hparams.d_model, model.hparams.n_layers,
                      model.hparams.n_heads, model.hparams.ff_dim, model.hparams.pred_hidden,
                      model.hparams.joint_hidden);
@@ -403,20 +403,20 @@ static bool parakeet_load_model(parakeet_model& model, parakeet_vocab& vocab, co
     // Log mel_fb tensor details for debugging
     if (model.mel_fb) {
         const int64_t actual_n_mels = model.mel_fb->ne[1];
-        LOG_INFOF("parakeet: mel_fb tensor found - shape: [%lld, %lld, %lld, %lld], nbytes: %zu, type: %d",
+        CORE_LOGGER_INFOF("parakeet: mel_fb tensor found - shape: [%lld, %lld, %lld, %lld], nbytes: %zu, type: %d",
                      model.mel_fb->ne[0], actual_n_mels, model.mel_fb->ne[2], model.mel_fb->ne[3],
                      ggml_nbytes(model.mel_fb), model.mel_fb->type);
         
         // Override metadata n_mels with actual tensor dimension
         // GGUF files have inconsistent metadata (some say 128 but tensor is 80)
         if (actual_n_mels > 0 && static_cast<uint32_t>(actual_n_mels) != model.hparams.n_mels) {
-            LOG_WARNINGF("Metadata claims n_mels=%u but mel_fb tensor has %lld → using tensor value",
+            CORE_LOGGER_WARNINGF("Metadata claims n_mels=%u but mel_fb tensor has %lld → using tensor value",
                             model.hparams.n_mels, actual_n_mels);
             model.hparams.n_mels = static_cast<uint32_t>(actual_n_mels);
         }
     }
     if (model.mel_window) {
-        LOG_INFOF("parakeet: mel_window tensor found - shape: [%lld, %lld, %lld, %lld], nbytes: %zu, type: %d",
+        CORE_LOGGER_INFOF("parakeet: mel_window tensor found - shape: [%lld, %lld, %lld, %lld], nbytes: %zu, type: %d",
                      model.mel_window->ne[0], model.mel_window->ne[1], model.mel_window->ne[2], model.mel_window->ne[3],
                      ggml_nbytes(model.mel_window), model.mel_window->type);
     }
@@ -528,9 +528,9 @@ static bool parakeet_load_model(parakeet_model& model, parakeet_vocab& vocab, co
         if (it_w != model.tensors.end() && it_b != model.tensors.end()) {
             model.ctc_w = it_w->second;
             model.ctc_b = it_b->second;
-            LOG_INFOF("parakeet: CTC head loaded (vocab=%u)", model.ctc_vocab_size);
+            CORE_LOGGER_INFOF("parakeet: CTC head loaded (vocab=%u)", model.ctc_vocab_size);
         } else {
-            LOG_INFO("parakeet: has_ctc=true but ctc tensors missing — falling back to TDT");
+            CORE_LOGGER_INFO("parakeet: has_ctc=true but ctc tensors missing — falling back to TDT");
             model.has_ctc = false;
         }
     }
@@ -615,7 +615,7 @@ static std::vector<float> parakeet_compute_mel_impl(parakeet_context* ctx, const
                        : static_cast<int>(hp.n_mels);
 
     if (!ctx->model.mel_fb) {
-        LOG_ERROR("parakeet: missing preprocessor.fb in GGUF");
+        CORE_LOGGER_ERROR("parakeet: missing preprocessor.fb in GGUF");
         return {};
     }
 
@@ -625,7 +625,7 @@ static std::vector<float> parakeet_compute_mel_impl(parakeet_context* ctx, const
         const size_t window_expected_bytes = win * sizeof(float);
         const size_t window_actual_bytes = ggml_nbytes(ctx->model.mel_window);
         if (window_actual_bytes < window_expected_bytes) {
-            LOG_ERRORF("parakeet: mel_window tensor too small: expected %zu bytes, got %zu",
+            CORE_LOGGER_ERRORF("parakeet: mel_window tensor too small: expected %zu bytes, got %zu",
                           window_expected_bytes, window_actual_bytes);
             return {};
         }
@@ -642,7 +642,7 @@ static std::vector<float> parakeet_compute_mel_impl(parakeet_context* ctx, const
     const size_t mel_fb_actual_bytes = ggml_nbytes(ctx->model.mel_fb);
     
     if (mel_fb_actual_bytes < mel_fb_expected_bytes) {
-        LOG_ERRORF("parakeet: mel_fb tensor too small: expected %zu bytes (n_mels=%d, n_freqs=%d), got %zu",
+        CORE_LOGGER_ERRORF("parakeet: mel_fb tensor too small: expected %zu bytes (n_mels=%d, n_freqs=%d), got %zu",
                       mel_fb_expected_bytes, n_mels, n_freqs, mel_fb_actual_bytes);
         return {};
     }
@@ -694,7 +694,7 @@ static std::vector<float> parakeet_compute_mel_raw(parakeet_context* ctx, const 
         const size_t window_expected_bytes = win * sizeof(float);
         const size_t window_actual_bytes = ggml_nbytes(ctx->model.mel_window);
         if (window_actual_bytes < window_expected_bytes) {
-            LOG_ERRORF("parakeet: mel_window tensor too small: expected %zu bytes, got %zu",
+            CORE_LOGGER_ERRORF("parakeet: mel_window tensor too small: expected %zu bytes, got %zu",
                           window_expected_bytes, window_actual_bytes);
             return {};
         }
@@ -711,7 +711,7 @@ static std::vector<float> parakeet_compute_mel_raw(parakeet_context* ctx, const 
     const size_t mel_fb_actual_bytes = ggml_nbytes(ctx->model.mel_fb);
     
     if (mel_fb_actual_bytes < mel_fb_expected_bytes) {
-        LOG_ERRORF("parakeet: mel_fb tensor too small: expected %zu bytes (n_mels=%d, n_freqs=%d), got %zu",
+        CORE_LOGGER_ERRORF("parakeet: mel_fb tensor too small: expected %zu bytes (n_mels=%d, n_freqs=%d), got %zu",
                       mel_fb_expected_bytes, n_mels, n_freqs, mel_fb_actual_bytes);
         return {};
     }
@@ -769,7 +769,7 @@ static void parakeet_fold_batchnorm(parakeet_model& model) {
             e.conv_dw_b = e.conv_bn_b; // Reuse BN bias tensor for the fused DW bias
         }
         if (!e.conv_dw_w || !e.conv_dw_b || !e.conv_bn_w || !e.conv_bn_b || !e.conv_bn_rm || !e.conv_bn_rv) {
-            LOG_ERRORF("parakeet: BN fold: missing tensor on layer %u", il);
+            CORE_LOGGER_ERRORF("parakeet: BN fold: missing tensor on layer %u", il);
             return;
         }
 
@@ -819,7 +819,7 @@ static void parakeet_fold_batchnorm(parakeet_model& model) {
         ggml_backend_tensor_set(e.conv_dw_b, dw_b.data(), 0, d * sizeof(float));
     }
 
-    LOG_INFOF("parakeet: BN folded into conv_dw weights for %u layers", model.hparams.n_layers);
+    CORE_LOGGER_INFOF("parakeet: BN folded into conv_dw weights for %u layers", model.hparams.n_layers);
 }
 
 // ===========================================================================
@@ -892,7 +892,7 @@ static ggml_cgraph* parakeet_build_graph_encoder(parakeet_context* ctx, int T_me
 static std::vector<float> parakeet_encode_mel(parakeet_context* ctx, const float* mel, int n_mels, int T_mel,
                                               int* out_T_enc) {
     if (n_mels != (int)ctx->model.hparams.n_mels) {
-        LOG_ERRORF("parakeet: mel feature mismatch (%d vs %d)", n_mels, (int)ctx->model.hparams.n_mels);
+        CORE_LOGGER_ERRORF("parakeet: mel feature mismatch (%d vs %d)", n_mels, (int)ctx->model.hparams.n_mels);
         return {};
     }
 
@@ -909,7 +909,7 @@ static std::vector<float> parakeet_encode_mel(parakeet_context* ctx, const float
 
     ggml_backend_sched_reset(ctx->sched);
     if (!ggml_backend_sched_alloc_graph(ctx->sched, gf)) {
-        LOG_ERROR("parakeet: failed to alloc encoder graph");
+        CORE_LOGGER_ERROR("parakeet: failed to alloc encoder graph");
         return {};
     }
 
@@ -925,13 +925,13 @@ static std::vector<float> parakeet_encode_mel(parakeet_context* ctx, const float
 
     // Compute
     if (ggml_backend_sched_graph_compute(ctx->sched, gf) != GGML_STATUS_SUCCESS) {
-        LOG_ERROR("parakeet: encoder graph compute failed");
+        CORE_LOGGER_ERROR("parakeet: encoder graph compute failed");
         return {};
     }
 
     ggml_tensor* out = ggml_graph_get_tensor(gf, "enc_out");
     if (!out) {
-        LOG_ERROR("parakeet: missing enc_out tensor");
+        CORE_LOGGER_ERROR("parakeet: missing enc_out tensor");
         return {};
     }
     const int d = (int)out->ne[0];
@@ -1213,7 +1213,7 @@ static bool parakeet_init_joint_graph(parakeet_context* ctx) {
     };
     ctx->joint_compute_ctx = ggml_init(ip);
     if (!ctx->joint_compute_ctx) {
-        LOG_ERROR("parakeet: failed to create joint graph context");
+        CORE_LOGGER_ERROR("parakeet: failed to create joint graph context");
         return false;
     }
 
@@ -1237,7 +1237,7 @@ static bool parakeet_init_joint_graph(parakeet_context* ctx) {
     const int n_backends = ctx->backend != ctx->backend_cpu ? 2 : 1;
     ctx->joint_sched = ggml_backend_sched_new(backends, nullptr, n_backends, graph_nodes, false, false);
     if (!ctx->joint_sched || !ggml_backend_sched_alloc_graph(ctx->joint_sched, ctx->joint_graph)) {
-        LOG_ERROR("parakeet: failed to allocate joint graph");
+        CORE_LOGGER_ERROR("parakeet: failed to allocate joint graph");
         return false;
     }
     ctx->joint_graph_ready = true;
@@ -1256,7 +1256,7 @@ static bool parakeet_joint_step_backend(parakeet_context* ctx, const float* proj
     ggml_backend_tensor_set(ctx->joint_enc_input, proj_enc, 0, joint_hidden * sizeof(float));
     ggml_backend_tensor_set(ctx->joint_pred_input, pred_out, 0, pred_hidden * sizeof(float));
     if (ggml_backend_sched_graph_compute(ctx->joint_sched, ctx->joint_graph) != GGML_STATUS_SUCCESS) {
-        LOG_ERROR("parakeet: joint graph compute failed");
+        CORE_LOGGER_ERROR("parakeet: joint graph compute failed");
         ctx->joint_compute_failed = true;
         return false;
     }
@@ -1298,7 +1298,7 @@ static bool parakeet_project_encoder_backend(parakeet_context* ctx, const float*
     };
     ctx->joint_enc_compute_ctx = ggml_init(ip);
     if (!ctx->joint_enc_compute_ctx) {
-        LOG_ERROR("parakeet: failed to create encoder joint-projection graph context");
+        CORE_LOGGER_ERROR("parakeet: failed to create encoder joint-projection graph context");
         ctx->joint_compute_failed = true;
         return false;
     }
@@ -1317,7 +1317,7 @@ static bool parakeet_project_encoder_backend(parakeet_context* ctx, const float*
     const int n_backends = ctx->backend != ctx->backend_cpu ? 2 : 1;
     ctx->joint_enc_sched = ggml_backend_sched_new(backends, nullptr, n_backends, graph_nodes, false, false);
     if (!ctx->joint_enc_sched || !ggml_backend_sched_alloc_graph(ctx->joint_enc_sched, ctx->joint_enc_graph)) {
-        LOG_ERROR("parakeet: failed to allocate encoder joint-projection graph");
+        CORE_LOGGER_ERROR("parakeet: failed to allocate encoder joint-projection graph");
         if (ctx->joint_enc_sched)
             ggml_backend_sched_free(ctx->joint_enc_sched);
         ggml_free(ctx->joint_enc_compute_ctx);
@@ -1330,7 +1330,7 @@ static bool parakeet_project_encoder_backend(parakeet_context* ctx, const float*
 
     ggml_backend_tensor_set(input, enc, 0, static_cast<size_t>(d_model) * T_enc * sizeof(float));
     if (ggml_backend_sched_graph_compute(ctx->joint_enc_sched, ctx->joint_enc_graph) != GGML_STATUS_SUCCESS) {
-        LOG_ERROR("parakeet: encoder joint-projection graph compute failed");
+        CORE_LOGGER_ERROR("parakeet: encoder joint-projection graph compute failed");
         ggml_backend_sched_free(ctx->joint_enc_sched);
         ggml_free(ctx->joint_enc_compute_ctx);
         ctx->joint_enc_sched = nullptr;
@@ -1390,7 +1390,7 @@ static std::vector<parakeet_emitted_token> parakeet_tdt_decode(parakeet_context*
     auto& W = ctx->pred_w;
     auto& J = ctx->joint_w;
     if (d_model != J.d_model) {
-        LOG_ERRORF("parakeet: decoder feature mismatch (%d vs %d)", d_model, J.d_model);
+        CORE_LOGGER_ERRORF("parakeet: decoder feature mismatch (%d vs %d)", d_model, J.d_model);
         ctx->joint_compute_failed = true;
         return {};
     }
@@ -2594,21 +2594,21 @@ extern "C" struct parakeet_context* parakeet_init_from_file(const char* path_mod
     if (!ctx->backend)
         ctx->backend = init_cpu_backend();
     if (!ctx->backend) {
-        LOG_ERROR("parakeet: failed to initialize a GGML backend");
+        CORE_LOGGER_ERROR("parakeet: failed to initialize a GGML backend");
         parakeet_free(ctx);
         return nullptr;
     }
     const auto backend_type = ggml_backend_dev_type(ggml_backend_get_device(ctx->backend));
     ctx->backend_cpu = backend_type == GGML_BACKEND_DEVICE_TYPE_CPU ? ctx->backend : init_cpu_backend();
     if (!ctx->backend_cpu) {
-        LOG_ERROR("parakeet: failed to initialize required GGML backends");
+        CORE_LOGGER_ERROR("parakeet: failed to initialize required GGML backends");
         parakeet_free(ctx);
         return nullptr;
     }
     set_backend_threads(ctx->backend_cpu, ctx->n_threads);
 
     if (!parakeet_load_model(ctx->model, ctx->vocab, path_model, ctx->backend)) {
-        LOG_ERRORF("parakeet: failed to load '%s'", path_model);
+        CORE_LOGGER_ERRORF("parakeet: failed to load '%s'", path_model);
         parakeet_free(ctx);
         return nullptr;
     }
@@ -2620,7 +2620,7 @@ extern "C" struct parakeet_context* parakeet_init_from_file(const char* path_mod
     // a 2-layer LSTM. Default to CTC so the model just works out of the box.
     if (ctx->model.hparams.pred_layers < 2 && ctx->model.has_ctc) {
         ctx->decode_ctc = true;
-        LOG_INFO("parakeet: single-LSTM predictor + CTC head detected → defaulting to CTC decode");
+        CORE_LOGGER_INFO("parakeet: single-LSTM predictor + CTC head detected → defaulting to CTC decode");
     }
     return ctx;
 }
@@ -2848,7 +2848,7 @@ extern "C" int parakeet_run_encoder_dump(struct parakeet_context* ctx, const flo
     if (!ctx || !mel || T_mel <= 0 || !out)
         return 1;
     if (n_mels != (int)ctx->model.hparams.n_mels) {
-        LOG_ERRORF("parakeet: mel feature mismatch (%d vs %d)", n_mels, (int)ctx->model.hparams.n_mels);
+        CORE_LOGGER_ERRORF("parakeet: mel feature mismatch (%d vs %d)", n_mels, (int)ctx->model.hparams.n_mels);
         return 2;
     }
 
@@ -2865,7 +2865,7 @@ extern "C" int parakeet_run_encoder_dump(struct parakeet_context* ctx, const flo
 
     ggml_backend_sched_reset(ctx->sched);
     if (!ggml_backend_sched_alloc_graph(ctx->sched, gf)) {
-        LOG_ERROR("parakeet: dump: failed to alloc encoder graph");
+        CORE_LOGGER_ERROR("parakeet: dump: failed to alloc encoder graph");
         return 3;
     }
 
@@ -2879,7 +2879,7 @@ extern "C" int parakeet_run_encoder_dump(struct parakeet_context* ctx, const flo
     ggml_backend_tensor_set(pos_in, pe.data(), 0, pe.size() * sizeof(float));
 
     if (ggml_backend_sched_graph_compute(ctx->sched, gf) != GGML_STATUS_SUCCESS) {
-        LOG_ERROR("parakeet: dump: encoder graph compute failed");
+        CORE_LOGGER_ERROR("parakeet: dump: encoder graph compute failed");
         return 4;
     }
 
@@ -2892,7 +2892,7 @@ extern "C" int parakeet_run_encoder_dump(struct parakeet_context* ctx, const flo
     auto read_to = [&](const char* name, float* dst) {
         ggml_tensor* t = ggml_graph_get_tensor(gf, name);
         if (!t) {
-            LOG_ERRORF("parakeet: dump: missing %s tensor", name);
+            CORE_LOGGER_ERRORF("parakeet: dump: missing %s tensor", name);
             return false;
         }
         ggml_backend_tensor_get(t, dst, 0, (size_t)d * T_enc * sizeof(float));
@@ -3081,7 +3081,7 @@ extern "C" void parakeet_reset_decoder_state(struct parakeet_context* ctx) {
     ctx->joint_w.initialised = false;
     
     if (ctx->params.verbosity >= 2) {
-        LOG_INFO("[parakeet] Decoder state reset");
+        CORE_LOGGER_INFO("[parakeet] Decoder state reset");
     }
 }
 
@@ -3094,7 +3094,7 @@ extern "C" void parakeet_set_language_hint(struct parakeet_context* ctx, const c
     // Multilingual models (when available) will use this to bias decoder.
     
     if (ctx->params.verbosity >= 2) {
-        LOG_INFOF("[parakeet] Language hint set: %s", lang_code);
+        CORE_LOGGER_INFOF("[parakeet] Language hint set: %s", lang_code);
     }
     
     // TODO: When multilingual models become available, implement:
@@ -3110,7 +3110,7 @@ extern "C" void parakeet_clear_context(struct parakeet_context* ctx) {
     ctx->hotword_match_state.reset();
     
     if (ctx->params.verbosity >= 2) {
-        LOG_INFO("[parakeet] Context cleared (hotword trie reset)");
+        CORE_LOGGER_INFO("[parakeet] Context cleared (hotword trie reset)");
     }
 }
 

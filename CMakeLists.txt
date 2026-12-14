@@ -33,12 +33,12 @@ if(NOT DEFINED ggml_SOURCE_DIR)
     message(FATAL_ERROR "Parakeet ASR requires GGML source headers; provide GGML through FetchContent.")
 endif()
 
-if(NOT TARGET core::logger)
-    FetchContent_Declare(logger
+if(NOT TARGET core_logger::core_logger)
+    FetchContent_Declare(core_logger
         GIT_REPOSITORY https://github.com/Strg-Alt-Entf-0x00/core-logger.git
-        GIT_TAG b48fdaafd83ea5623e4d092ae9955388cd355d78
+        GIT_TAG main
     )
-    FetchContent_MakeAvailable(logger)
+    FetchContent_MakeAvailable(core_logger)
 endif()
 
 add_library(parakeet-asr STATIC
@@ -65,12 +65,11 @@ target_include_directories(parakeet-asr
         ${ggml_SOURCE_DIR}/src
         ${ggml_BINARY_DIR}/src
         ${ggml_BINARY_DIR}/include
-        ${logger_SOURCE_DIR}/include
 )
 
 target_link_libraries(parakeet-asr
     PUBLIC ggml::ggml
-    PRIVATE core::logger
+    PRIVATE core_logger::core_logger
 )
 add_library(parakeet-converter STATIC
     src/source_inspector.cpp
