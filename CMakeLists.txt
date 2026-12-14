@@ -72,12 +72,43 @@ target_link_libraries(parakeet-asr
     PUBLIC ggml::ggml
     PRIVATE core::logger
 )
+add_library(parakeet-converter STATIC
+    src/source_inspector.cpp
+    src/converter.cpp
+)
+add_library(Parakeet::Converter ALIAS parakeet-converter)
+target_compile_features(parakeet-converter PUBLIC cxx_std_20)
+set_target_properties(parakeet-converter PROPERTIES
+    EXPORT_NAME Converter
+    POSITION_INDEPENDENT_CODE ON
+)
+target_include_directories(parakeet-converter
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+    PRIVATE
+        ${ggml_SOURCE_DIR}/src
+        ${ggml_BINARY_DIR}/src
+        ${ggml_BINARY_DIR}/include
+)
+target_link_libraries(parakeet-converter PUBLIC ggml::ggml)
+if(WIN32)
+    target_link_libraries(parakeet-converter PRIVATE bcrypt)
+endif()
+
+add_executable(parakeet-convert src/parakeet_convert.cpp)
+target_link_libraries(parakeet-convert PRIVATE Parakeet::Converter)
+install(TARGETS parakeet-convert
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+)
 
 if(MSVC)
     target_compile_options(parakeet-asr PRIVATE /utf-8)
+    target_compile_options(parakeet-converter PRIVATE /utf-8)
+    target_compile_options(parakeet-convert PRIVATE /utf-8)
 endif()
 
-install(TARGETS parakeet-asr
+install(TARGETS parakeet-asr parakeet-converter
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
@@ -124,4 +155,12 @@ if(BUILD_TESTING)
         )
     endif()
     add_test(NAME parakeet-public-api-smoke COMMAND parakeet-public-api-smoke)
+
+    add_executable(parakeet-source-inspector-test tests/source_inspector.cpp)
+    target_link_libraries(parakeet-source-inspector-test PRIVATE Parakeet::Converter)
+    add_test(NAME parakeet-source-inspector COMMAND parakeet-source-inspector-test)
+
+    add_executable(parakeet-converter-safety-test tests/converter_safety.cpp)
+    target_link_libraries(parakeet-converter-safety-test PRIVATE Parakeet::Converter)
+    add_test(NAME parakeet-converter-safety COMMAND parakeet-converter-safety-test)
 endif()

@@ -4,7 +4,7 @@
 // Token-and-Duration Transducer (TDT) decoder. Word-level timestamps come
 // for free from the duration head — no separate CTC alignment needed.
 //
-// Models are loaded from GGUF files produced by the conversion tools in tools-py.
+// Models are loaded from GGUF files produced by the native converter or tools-py.
 
 #pragma once
 

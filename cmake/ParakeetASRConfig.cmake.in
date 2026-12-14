@@ -3,6 +3,11 @@
 include(CMakeFindDependencyMacro)
 find_dependency(ggml CONFIG REQUIRED)
 
+set(_parakeet_converter_link_libraries ggml::ggml)
+if(WIN32)
+    list(APPEND _parakeet_converter_link_libraries bcrypt)
+endif()
+
 if(NOT TARGET Parakeet::ASR)
     add_library(Parakeet::ASR STATIC IMPORTED)
     set_target_properties(Parakeet::ASR PROPERTIES
@@ -10,6 +15,16 @@ if(NOT TARGET Parakeet::ASR)
         INTERFACE_INCLUDE_DIRECTORIES "${PACKAGE_PREFIX_DIR}/@CMAKE_INSTALL_INCLUDEDIR@"
         INTERFACE_COMPILE_FEATURES cxx_std_20
         INTERFACE_LINK_LIBRARIES ggml::ggml
+    )
+endif()
+
+if(NOT TARGET Parakeet::Converter)
+    add_library(Parakeet::Converter STATIC IMPORTED)
+    set_target_properties(Parakeet::Converter PROPERTIES
+        IMPORTED_LOCATION "${PACKAGE_PREFIX_DIR}/@CMAKE_INSTALL_LIBDIR@/@CMAKE_STATIC_LIBRARY_PREFIX@parakeet-converter@CMAKE_STATIC_LIBRARY_SUFFIX@"
+        INTERFACE_INCLUDE_DIRECTORIES "${PACKAGE_PREFIX_DIR}/@CMAKE_INSTALL_INCLUDEDIR@"
+        INTERFACE_COMPILE_FEATURES cxx_std_20
+        INTERFACE_LINK_LIBRARIES "${_parakeet_converter_link_libraries}"
     )
 endif()
 

@@ -49,6 +49,16 @@ find_package(ParakeetASR CONFIG REQUIRED)
 target_link_libraries(my_app PRIVATE Parakeet::ASR)
 ```
 
+For native model import, also link the optional converter component:
+
+```cmake
+target_link_libraries(my_app PRIVATE Parakeet::Converter)
+```
+
+The converter API is available from `<parakeet/converter.hpp>`; the installed
+`parakeet-convert` CLI uses the same component. Applications that only load
+GGUF models do not need to link the converter.
+
 Basic C++ use:
 
 ```cpp
@@ -66,12 +76,45 @@ parakeet::Result result = engine.transcribe(audio);
 
 The C API is available from `<parakeet/parakeet.h>`. Release `parakeet_result` values with `parakeet_result_free`; release the context with `parakeet_free`.
 
-## Models and conversion tools
+## Models and conversion status
 
-Model weights are not included in the public source. Use the scripts in
-`tools-py` to download model checkpoints or GGUF files and prepare the
-conversion environment. Converted GGUF models are runtime inputs; the library
-does not assume a model directory or copy models during installation.
+Model weights are not included in the public source. The runtime consumes
+GGUF files. The native `parakeet-convert` command provides source inspection
+and a pinned native `.nemo` conversion path:
+
+```powershell
+parakeet-convert inspect .models\py\parakeet-tdt-0.6b-v3.nemo
+```
+
+It identifies `.nemo`, `.ckpt`, `.pt`, `.pth`, `.pkl`, and `.pickle` as
+serialized checkpoint formats. The inspection API does not open checkpoint
+contents. No Python process is launched by inspection or conversion.
+
+The native conversion API and CLI support only:
+
+- source: SHA-256-pinned NVIDIA Parakeet TDT 0.6B v3 `.nemo`
+- profile: `q8_0`
+
+No F16 or Q4_K native profile is claimed. The `.nemo` parser is bounded:
+it reads the tar/config/tokenizer data and nested ZIP metadata, streams tensor
+storage views, never executes or unpickles Python code, and writes through
+a unique temporary GGUF then atomically publishes it. Use `--overwrite`
+explicitly to replace an existing output. The pinned local archive has been
+converted and checked with the GGUF reader and runtime: all 701 tensor names,
+shapes, types, and offsets match the Q8_0 reference, and model loading plus a
+CPU inference smoke test pass. All tensor payloads match the reference except
+the analytically regenerated positional-encoding tensor, whose values differ
+by at most 2.5e-4 due to floating-point math implementation. Full audio-quality
+parity against the NeMo reference has not yet been measured for this native
+conversion.
+
+The local model cache contains the pinned
+`.models\py\parakeet-tdt-0.6b-v3.nemo` source and converted GGUF reference
+files. The legacy Python tooling under `tools-py` is a differential
+development reference, not the native converter.
+
+Converted GGUF models are runtime inputs; the library does not assume a model
+directory or copy models during installation.
 
 FireRed VAD, audio I/O, and microphone capture are intentionally separate dependencies. An embedding application may combine them with this ASR library as needed.
 
