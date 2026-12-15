@@ -10,10 +10,10 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = $PSScriptRoot
 $logDirectory = Join-Path $repoRoot '.logs'
 if ($Backend -eq 'CPU') {
-    $buildName = $Configuration.ToLowerInvariant()
+    $buildName = $Configuration
 }
 else {
-    $buildName = $Backend.ToLowerInvariant() + '-' + $Configuration.ToLowerInvariant()
+    $buildName = $Backend.ToLowerInvariant() + '-' + $Configuration
 }
 $buildDirectory = Join-Path (Join-Path $repoRoot '.builds') $buildName
 $installDirectory = Join-Path (Join-Path $repoRoot '.dist') 'install'
