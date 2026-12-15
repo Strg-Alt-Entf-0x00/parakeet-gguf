@@ -9,14 +9,9 @@ param(
 $ErrorActionPreference = 'Stop'
 $repoRoot = $PSScriptRoot
 $logDirectory = Join-Path $repoRoot '.logs'
-if ($Backend -eq 'CPU') {
-    $buildName = $Configuration
-}
-else {
-    $buildName = $Backend.ToLowerInvariant() + '-' + $Configuration
-}
-$buildDirectory = Join-Path (Join-Path $repoRoot '.builds') $buildName
-$installDirectory = Join-Path (Join-Path $repoRoot '.dist') 'install'
+$buildProfile = $Backend
+$buildDirectory = Join-Path (Join-Path $repoRoot '.builds') (Join-Path $buildProfile $Configuration)
+$installDirectory = Join-Path (Join-Path $repoRoot '.dist') (Join-Path $buildProfile $Configuration)
 
 try {
     $null = New-Item -ItemType Directory -Path $logDirectory -Force -ErrorAction Stop
@@ -183,7 +178,9 @@ try {
         '--prefix', $installDirectory
     )
 
-    $consumerBuildDirectory = Join-Path (Join-Path $repoRoot '.builds') 'package-consumer'
+    $consumerBuildDirectory = Join-Path (
+        Join-Path (Join-Path $repoRoot '.builds') 'package-consumer'
+    ) (Join-Path $buildProfile $Configuration)
     $stage = 'package-configure'
     Invoke-LoggedCommand -Executable 'cmake' -Stage $stage -Arguments @(
         '-S', (Join-Path $repoRoot 'tests/package-consumer'),
