@@ -23,7 +23,7 @@ option(GGML_BUILD_TESTS "Build GGML tests" OFF)
 if(NOT TARGET ggml::ggml)
     FetchContent_Declare(ggml
         GIT_REPOSITORY https://github.com/ggml-org/ggml.git
-        GIT_TAG v1.2.0
+        GIT_TAG 1b7fc2e968acd728a254926a97e673ce375e0942
         GIT_SHALLOW TRUE
     )
     FetchContent_MakeAvailable(ggml)

@@ -1,7 +1,7 @@
 @PACKAGE_INIT@
 
 include(CMakeFindDependencyMacro)
-find_dependency(ggml CONFIG REQUIRED)
+find_dependency(ggml 1.3.0 CONFIG REQUIRED)
 
 set(_parakeet_converter_link_libraries ggml::ggml)
 if(WIN32)

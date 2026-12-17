@@ -1,5 +1,9 @@
 # Parakeet ASR GGUF
 
+[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](https://github.com/Strg-Alt-Entf-0x00/parakeet-gguf)
+[![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue.svg)](LICENSE)
+[![C++](https://img.shields.io/badge/C++-20-orange.svg)](https://isocpp.org/)
+
 An embeddable C++20 library for Parakeet ASR models in GGUF format. It exposes a C API and a small RAII-based C++ API; it does not include a command-line application, audio-file decoder, or microphone capture.
 
 Applications provide mono, 16 kHz, floating-point PCM samples. Audio decoding, resampling, and capture can be handled by the application's preferred audio libraries.
@@ -10,7 +14,9 @@ Applications provide mono, 16 kHz, floating-point PCM samples. Audio decoding, r
 - A C++20 compiler
 - Git, for fetching GGML and the header-only logger used internally
 
-GGML is fetched from its upstream Git repository at the pinned `v1.2.0` tag. CUDA, Vulkan, and Metal backends are optional; CPU-only is the default.
+GGML is fetched from its upstream Git repository at the pinned v1.3.0
+release commit. CUDA, Vulkan, and Metal backends are optional; CPU-only is
+the default.
 
 ## Build and install
 
@@ -37,6 +43,14 @@ cmake --install <build-directory>
 Enable optional backends at configure time with `-DGGML_CUDA=ON`,
 `-DGGML_VULKAN=ON`, or `-DGGML_METAL=ON`, as supported by the host and
 installed toolchains. For deployment on Windows, include the GGML runtime
+
+## Verification status
+
+The Windows CPU profile built successfully against GGML v1.3.0
+(`1b7fc2e968acd728a254926a97e673ce375e0942`) and passed CTest 3/3. This
+includes public API, source-inspector, converter-safety, install, and
+package-consumer checks. CUDA/Vulkan benchmark and perceptual quality reruns
+remain open; the historical numbers below use GGML 1.2.0.
 DLLs from the installation binary directory beside the application executable.
 Build logs include a timestamp and the selected backend.
 
@@ -120,7 +134,7 @@ FireRed VAD, audio I/O, and microphone capture are intentionally separate depend
 
 ## Local baseline (2026-12-08, CET)
 
-Measured on Windows with a Ryzen 7 9800X3D, RTX 3060 12 GB, 8 inference threads, MSVC 19.50, CUDA 13.3.73, and GGML 1.2.0. Model: `parakeet-tdt-0.6b-v3.q8_0.gguf` (SHA-256 `b53fa7c02b5ba859b21761d418bf939d04a1e36b5cdd86cbb417343142f40fde`).
+Historical measurement recorded with GGML 1.2.0: Windows with a Ryzen 7 9800X3D, RTX 3060 12 GB, 8 inference threads, MSVC 19.50, and CUDA 13.3.73. Model: `parakeet-tdt-0.6b-v3.q8_0.gguf` (SHA-256 `b53fa7c02b5ba859b21761d418bf939d04a1e36b5cdd86cbb417343142f40fde`). This is not a GGML 1.3.0 benchmark and must not be presented as such until rerun.
 
 The corpus CUDA run was recorded at 17:55:56 and the CPU run at 17:57:39; the singing/music checks were recorded at 18:01:44.
 
